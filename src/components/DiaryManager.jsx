@@ -1,0 +1,116 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Plus, Trash2, Home, Search, Calendar } from 'lucide-react';
+
+const DiaryManager = () => {
+  const [entries, setEntries] = useState([]);
+  const [title, setTitle] = useState('');
+  const [content, setContent] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+  const navigate = useNavigate();
+
+  // Load entries from localStorage on mount
+  useEffect(() => {
+    const savedEntries = JSON.parse(localStorage.getItem('diary_entries') || '[]');
+    setEntries(savedEntries);
+  }, []);
+
+  // Save entries to localStorage whenever they change
+  useEffect(() => {
+    localStorage.setItem('diary_entries', JSON.stringify(entries));
+  }, [entries]);
+
+  const addEntry = (e) => {
+    e.preventDefault();
+    if (!title.trim() || !content.trim()) return;
+
+    const newEntry = {
+      id: Date.now(),
+      title,
+      content,
+      date: new Date().toLocaleDateString(),
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+
+    setEntries([newEntry, ...entries]);
+    setTitle('');
+    setContent('');
+  };
+
+  const deleteEntry = (id) => {
+    setEntries(entries.filter(entry => entry.id !== id));
+  };
+
+  const filteredEntries = entries.filter(entry => 
+    entry.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    entry.content.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  return (
+    <div className="diary-container">
+      <nav className="diary-nav">
+        <button onClick={() => navigate('/')} className="nav-icon-button">
+          <Home size={24} />
+        </button>
+        <h1>My Diary</h1>
+        <div className="search-bar">
+          <Search size={18} />
+          <input 
+            type="text" 
+            placeholder="Search entries..." 
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
+      </nav>
+
+      <main className="diary-main">
+        <section className="entry-form-section">
+          <form onSubmit={addEntry} className="entry-form">
+            <input 
+              type="text" 
+              placeholder="Title" 
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              required
+            />
+            <textarea 
+              placeholder="What's on your mind today?" 
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              required
+            ></textarea>
+            <button type="submit" className="add-button">
+              <Plus size={20} />
+              Add Entry
+            </button>
+          </form>
+        </section>
+
+        <section className="entries-list-section">
+          {filteredEntries.length === 0 ? (
+            <div className="empty-state">
+              <Calendar size={48} />
+              <p>No entries found. Start writing your story!</p>
+            </div>
+          ) : (
+            filteredEntries.map(entry => (
+              <div key={entry.id} className="diary-card">
+                <div className="card-header">
+                  <h3>{entry.title}</h3>
+                  <button onClick={() => deleteEntry(entry.id)} className="delete-button">
+                    <Trash2 size={18} />
+                  </button>
+                </div>
+                <p className="card-meta">{entry.date} • {entry.time}</p>
+                <p className="card-content">{entry.content}</p>
+              </div>
+            ))
+          )}
+        </section>
+      </main>
+    </div>
+  );
+};
+
+export default DiaryManager;
