@@ -4,7 +4,7 @@ import { Book, PenLine } from 'lucide-react';
 
 const LandingPage = () => {
   const navigate = useNavigate();
-  const authBaseUrl = 'http://localhost:8081/client';
+  const authBaseUrl = import.meta.env.VITE_AUTH_BASE_URL || 'http://localhost:8081/client';
   const pid = '5f8a8bb5-ad3a-439a-a4c2-897783c4bce0';
   // Callback URL for the auth service to redirect back to after login/register
   const redirectUri = `${window.location.origin}/auth/callback`;

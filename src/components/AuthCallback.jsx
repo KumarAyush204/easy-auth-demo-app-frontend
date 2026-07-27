@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-const AUTH_EXCHANGE_URL = 'http://localhost:3001/api/handleToken';
+const AUTH_EXCHANGE_URL = import.meta.env.VITE_AUTH_EXCHANGE_URL || 'http://localhost:3001/api/handleToken';
 const AUTH_CALLBACK_PATH = '/auth/callback';
 
 const readAuthResponse = (location) => {
