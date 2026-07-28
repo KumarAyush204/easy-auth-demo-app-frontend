@@ -7,23 +7,51 @@ const AUTH_LOGOUT_URL = import.meta.env.VITE_AUTH_LOGOUT_URL ||
     ? import.meta.env.VITE_AUTH_EXCHANGE_URL.replace('handleToken', 'logout')
     : 'http://localhost:3001/api/logout');
 
+const AUTH_VERIFY_URL = import.meta.env.VITE_AUTH_VERIFY_URL || 
+  (import.meta.env.VITE_AUTH_EXCHANGE_URL 
+    ? import.meta.env.VITE_AUTH_EXCHANGE_URL.replace('handleToken', 'verify')
+    : 'http://localhost:3001/api/verify');
+
 const DiaryManager = () => {
   const [entries, setEntries] = useState([]);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const navigate = useNavigate();
 
-  // Load entries from localStorage on mount
+  // Load entries from localStorage on mount after verifying authentication
   useEffect(() => {
-    const savedEntries = JSON.parse(localStorage.getItem('diary_entries') || '[]');
-    setEntries(savedEntries);
-  }, []);
+    const checkAuth = async () => {
+      try {
+        const response = await fetch(AUTH_VERIFY_URL, {
+          method: 'GET',
+          credentials: 'include'
+        });
+        if (response.ok) {
+          setIsAuthenticated(true);
+          const savedEntries = JSON.parse(localStorage.getItem('diary_entries') || '[]');
+          setEntries(savedEntries);
+        } else {
+          navigate('/');
+        }
+      } catch (err) {
+        console.error('Auth verification failed:', err);
+        navigate('/');
+      } finally {
+        setLoading(false);
+      }
+    };
+    checkAuth();
+  }, [navigate]);
 
   // Save entries to localStorage whenever they change
   useEffect(() => {
-    localStorage.setItem('diary_entries', JSON.stringify(entries));
-  }, [entries]);
+    if (isAuthenticated) {
+      localStorage.setItem('diary_entries', JSON.stringify(entries));
+    }
+  }, [entries, isAuthenticated]);
 
   const addEntry = (e) => {
     e.preventDefault();
@@ -63,6 +91,21 @@ const DiaryManager = () => {
     entry.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
     entry.content.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  if (loading) {
+    return (
+      <div className="auth-callback-container">
+        <div className="callback-message">
+          <div className="spinner"></div>
+          <p>Verifying authentication...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return null;
+  }
 
   return (
     <div className="diary-container">
