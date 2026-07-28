@@ -1,6 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Trash2, Home, Search, Calendar } from 'lucide-react';
+import { Plus, Trash2, Home, Search, Calendar, LogOut } from 'lucide-react';
+
+const AUTH_LOGOUT_URL = import.meta.env.VITE_AUTH_LOGOUT_URL || 
+  (import.meta.env.VITE_AUTH_EXCHANGE_URL 
+    ? import.meta.env.VITE_AUTH_EXCHANGE_URL.replace('handleToken', 'logout')
+    : 'http://localhost:3001/api/logout');
 
 const DiaryManager = () => {
   const [entries, setEntries] = useState([]);
@@ -41,6 +46,19 @@ const DiaryManager = () => {
     setEntries(entries.filter(entry => entry.id !== id));
   };
 
+  const handleLogout = async () => {
+    try {
+      await fetch(AUTH_LOGOUT_URL, {
+        method: 'POST',
+        credentials: 'include'
+      });
+    } catch (err) {
+      console.error('Failed to call backend logout endpoint:', err);
+    } finally {
+      navigate('/');
+    }
+  };
+
   const filteredEntries = entries.filter(entry => 
     entry.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
     entry.content.toLowerCase().includes(searchTerm.toLowerCase())
@@ -62,6 +80,9 @@ const DiaryManager = () => {
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
+        <button onClick={handleLogout} className="nav-icon-button logout-button" title="Logout">
+          <LogOut size={24} />
+        </button>
       </nav>
 
       <main className="diary-main">

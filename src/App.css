@@ -219,6 +219,11 @@
   background-color: #eee;
 }
 
+.logout-button:hover {
+  color: #ff4d4d;
+  background-color: #fff5f5;
+}
+
 .search-bar {
   display: flex;
   align-items: center;
