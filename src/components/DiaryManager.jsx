@@ -7,11 +7,6 @@ const AUTH_LOGOUT_URL = import.meta.env.VITE_AUTH_LOGOUT_URL ||
     ? import.meta.env.VITE_AUTH_EXCHANGE_URL.replace('handleToken', 'logout')
     : 'http://localhost:3001/api/logout');
 
-const AUTH_VERIFY_URL = import.meta.env.VITE_AUTH_VERIFY_URL || 
-  (import.meta.env.VITE_AUTH_EXCHANGE_URL 
-    ? import.meta.env.VITE_AUTH_EXCHANGE_URL.replace('handleToken', 'verify')
-    : 'http://localhost:3001/api/verify');
-
 const AUTH_POSTS_URL = import.meta.env.VITE_AUTH_POSTS_URL || 
   (import.meta.env.VITE_AUTH_EXCHANGE_URL 
     ? import.meta.env.VITE_AUTH_EXCHANGE_URL.replace('handleToken', 'posts')
@@ -37,30 +32,23 @@ const DiaryManager = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const navigate = useNavigate();
 
-  // Verify auth on mount and load entries from database
+  // Verify auth and load entries from database on mount
   useEffect(() => {
     const checkAuthAndLoadEntries = async () => {
       try {
-        const authResponse = await fetch(AUTH_VERIFY_URL, {
+        const postsResponse = await fetch(AUTH_POSTS_URL, {
           method: 'GET',
           credentials: 'include'
         });
-        if (authResponse.ok) {
+        if (postsResponse.ok) {
           setIsAuthenticated(true);
-          // Fetch database entries
-          const postsResponse = await fetch(AUTH_POSTS_URL, {
-            method: 'GET',
-            credentials: 'include'
-          });
-          if (postsResponse.ok) {
-            const data = await postsResponse.json();
-            setEntries(data);
-          }
+          const data = await postsResponse.json();
+          setEntries(data);
         } else {
           navigate('/');
         }
       } catch (err) {
-        console.error('Auth or loading failed:', err);
+        console.error('Failed to load posts:', err);
         navigate('/');
       } finally {
         setLoading(false);
