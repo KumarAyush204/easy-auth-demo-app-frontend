@@ -12,6 +12,22 @@ const AUTH_VERIFY_URL = import.meta.env.VITE_AUTH_VERIFY_URL ||
     ? import.meta.env.VITE_AUTH_EXCHANGE_URL.replace('handleToken', 'verify')
     : 'http://localhost:3001/api/verify');
 
+const AUTH_POSTS_URL = import.meta.env.VITE_AUTH_POSTS_URL || 
+  (import.meta.env.VITE_AUTH_EXCHANGE_URL 
+    ? import.meta.env.VITE_AUTH_EXCHANGE_URL.replace('handleToken', 'posts')
+    : 'http://localhost:3001/api/posts');
+
+const AUTH_CREATE_URL = import.meta.env.VITE_AUTH_CREATE_URL || 
+  (import.meta.env.VITE_AUTH_EXCHANGE_URL 
+    ? import.meta.env.VITE_AUTH_EXCHANGE_URL.replace('handleToken', 'create')
+    : 'http://localhost:3001/api/create');
+
+const formatDate = (dateStr) => {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  return `${d.toLocaleDateString()} • ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+};
+
 const DiaryManager = () => {
   const [entries, setEntries] = useState([]);
   const [title, setTitle] = useState('');
@@ -21,57 +37,76 @@ const DiaryManager = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const navigate = useNavigate();
 
-  // Load entries from localStorage on mount after verifying authentication
+  // Verify auth on mount and load entries from database
   useEffect(() => {
-    const checkAuth = async () => {
+    const checkAuthAndLoadEntries = async () => {
       try {
-        const response = await fetch(AUTH_VERIFY_URL, {
+        const authResponse = await fetch(AUTH_VERIFY_URL, {
           method: 'GET',
           credentials: 'include'
         });
-        if (response.ok) {
+        if (authResponse.ok) {
           setIsAuthenticated(true);
-          const savedEntries = JSON.parse(localStorage.getItem('diary_entries') || '[]');
-          setEntries(savedEntries);
+          // Fetch database entries
+          const postsResponse = await fetch(AUTH_POSTS_URL, {
+            method: 'GET',
+            credentials: 'include'
+          });
+          if (postsResponse.ok) {
+            const data = await postsResponse.json();
+            setEntries(data);
+          }
         } else {
           navigate('/');
         }
       } catch (err) {
-        console.error('Auth verification failed:', err);
+        console.error('Auth or loading failed:', err);
         navigate('/');
       } finally {
         setLoading(false);
       }
     };
-    checkAuth();
+    checkAuthAndLoadEntries();
   }, [navigate]);
 
-  // Save entries to localStorage whenever they change
-  useEffect(() => {
-    if (isAuthenticated) {
-      localStorage.setItem('diary_entries', JSON.stringify(entries));
-    }
-  }, [entries, isAuthenticated]);
-
-  const addEntry = (e) => {
+  const addEntry = async (e) => {
     e.preventDefault();
     if (!title.trim() || !content.trim()) return;
 
-    const newEntry = {
-      id: Date.now(),
-      title,
-      content,
-      date: new Date().toLocaleDateString(),
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    };
-
-    setEntries([newEntry, ...entries]);
-    setTitle('');
-    setContent('');
+    try {
+      const response = await fetch(AUTH_CREATE_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          title,
+          post: content
+        })
+      });
+      if (response.ok) {
+        const newEntry = {
+          _id: Date.now().toString(), // local temporary ID
+          title,
+          post: content,
+          createdAt: new Date().toISOString()
+        };
+        setEntries([newEntry, ...entries]);
+        setTitle('');
+        setContent('');
+      } else {
+        alert('Failed to save entry to server.');
+      }
+    } catch (err) {
+      console.error('Error adding entry:', err);
+      alert('Error connecting to backend server.');
+    }
   };
 
   const deleteEntry = (id) => {
-    setEntries(entries.filter(entry => entry.id !== id));
+    // Keep local delete logic in UI state for now since backend delete is not yet defined
+    setEntries(entries.filter(entry => (entry._id || entry.id) !== id));
   };
 
   const handleLogout = async () => {
@@ -158,18 +193,23 @@ const DiaryManager = () => {
               <p>No entries found. Start writing your story!</p>
             </div>
           ) : (
-            filteredEntries.map(entry => (
-              <div key={entry.id} className="diary-card">
-                <div className="card-header">
-                  <h3>{entry.title}</h3>
-                  <button onClick={() => deleteEntry(entry.id)} className="delete-button">
-                    <Trash2 size={18} />
-                  </button>
+            filteredEntries.map(entry => {
+              const entryId = entry._id || entry.id;
+              return (
+                <div key={entryId} className="diary-card">
+                  <div className="card-header">
+                    <h3>{entry.title}</h3>
+                    <button onClick={() => deleteEntry(entryId)} className="delete-button">
+                      <Trash2 size={18} />
+                    </button>
+                  </div>
+                  <p className="card-meta">
+                    {entry.createdAt ? formatDate(entry.createdAt) : `${entry.date} • ${entry.time}`}
+                  </p>
+                  <p className="card-content">{entry.post || entry.content}</p>
                 </div>
-                <p className="card-meta">{entry.date} • {entry.time}</p>
-                <p className="card-content">{entry.content}</p>
-              </div>
-            ))
+              );
+            })
           )}
         </section>
       </main>
